@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Helpers\UploadHelper;
 use Illuminate\Foundation\Http\FormRequest;
 
+/** Ubah keterangan foto dan/atau ganti gambarnya. */
 class UpdateGalleryRequest extends FormRequest
 {
     public function authorize(): bool
@@ -14,14 +16,13 @@ class UpdateGalleryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'title' => ['nullable', 'string', 'max:255'],
+            'image' => ['nullable', ...UploadHelper::IMAGE_RULES],
         ];
     }
 
     public function attributes(): array
     {
-        return ['title' => 'judul', 'description' => 'deskripsi', 'image' => 'gambar'];
+        return ['title' => 'keterangan', 'image' => 'foto pengganti'];
     }
 }

@@ -2,9 +2,10 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Models\ActivityLog;
+use App\Models\BusinessActivity;
 use App\Models\Gallery;
 use App\Models\User;
+use Database\Seeders\ActivityContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -14,114 +15,128 @@ class GalleryTest extends TestCase
 {
     use RefreshDatabase;
 
+    private BusinessActivity $activity;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         Storage::fake('public');
+        $this->seed(ActivityContentSeeder::class);
+        $this->activity = BusinessActivity::first();
+        $this->actingAs(User::factory()->create());
     }
 
-    private function makeGallery(string $title = 'Dokumentasi'): Gallery
+    private function emptyActivity(): BusinessActivity
     {
-        Storage::disk('public')->put('galleries/lama.jpg', 'x');
+        $this->activity->galleries()->delete();
 
-        return Gallery::create(['title' => $title, 'description' => null, 'image' => 'galleries/lama.jpg']);
+        return $this->activity;
     }
 
-    public function test_guests_are_redirected_to_login(): void
+    public function test_index_lists_activities_with_photo_counts_and_filters(): void
     {
-        $this->get(route('admin.galleries.index'))->assertRedirect(route('login'));
-        $this->post(route('admin.galleries.store'), [])->assertRedirect(route('login'));
+        $this->get(route('admin.galleries.index'))
+            ->assertOk()
+            ->assertSee($this->activity->name)
+            ->assertSee('8 / 24')
+            ->assertSee('Kelola galeri');
+
+        $this->get(route('admin.galleries.index', ['q' => 'tidak-ada-aktivitas-ini']))->assertOk()->assertSee('Tidak ada aktivitas yang cocok');
     }
 
-    public function test_admin_can_see_gallery_pages(): void
+    public function test_show_page_lists_photos_with_upload_form(): void
     {
-        $user = User::factory()->create();
-        $gallery = $this->makeGallery('Foto Kantor');
+        $this->get(route('admin.galleries.show', $this->activity))
+            ->assertOk()
+            ->assertSee('Tambah foto')
+            ->assertSee('name="images[]"', false)
+            ->assertSee('Foto (8)');
 
-        $this->actingAs($user)->get(route('admin.galleries.index'))->assertOk()->assertSee('Foto Kantor');
-        $this->actingAs($user)->get(route('admin.galleries.create'))->assertOk();
-        $this->actingAs($user)->get(route('admin.galleries.edit', $gallery))->assertOk()->assertSee('Foto Kantor');
+        $this->get(route('admin.galleries.show', $this->emptyActivity()))->assertOk()->assertSee('Galeri masih kosong');
     }
 
-    public function test_admin_can_store_gallery_with_image(): void
+    public function test_multiple_photos_can_be_uploaded_at_once_and_show_on_the_public_detail_page(): void
     {
-        $user = User::factory()->create();
+        $activity = $this->emptyActivity();
 
-        $this->actingAs($user)->post(route('admin.galleries.store'), [
-            'title' => 'Acara Perusahaan',
-            'description' => 'Deskripsi singkat',
-            'image' => UploadedFile::fake()->image('foto.jpg'),
-        ])->assertRedirect(route('admin.galleries.index'))->assertSessionHas('success');
+        $this->post(route('admin.galleries.store', $activity), [
+            'images' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.png')],
+        ])->assertRedirect(route('admin.galleries.show', $activity))->assertSessionHas('success');
 
-        $gallery = Gallery::firstOrFail();
-        $this->assertSame('Acara Perusahaan', $gallery->title);
-        Storage::disk('public')->assertExists($gallery->image);
-        $this->assertDatabaseHas('activity_logs', ['action' => 'created', 'subject_id' => $gallery->id, 'user_id' => $user->id]);
+        $photos = $activity->galleries()->get();
+        $this->assertCount(2, $photos);
+        $this->assertSame([1, 2], $photos->pluck('sort_order')->all());
+        Storage::disk('public')->assertExists($photos[0]->image);
+
+        $this->get(route('activities.show', $activity->slug))->assertSee('storage/'.$photos[1]->image, false);
     }
 
-    public function test_store_validates_required_fields_and_image_type(): void
+    public function test_upload_is_limited_per_request_and_per_activity(): void
     {
-        $user = User::factory()->create();
+        $activity = $this->emptyActivity();
+        $files = fn (int $n) => array_map(fn ($i) => UploadedFile::fake()->image("f{$i}.jpg"), range(1, $n));
 
-        $this->actingAs($user)->post(route('admin.galleries.store'), [])
-            ->assertSessionHasErrors(['title', 'image']);
+        $this->post(route('admin.galleries.store', $activity), ['images' => $files(11)])->assertSessionHasErrors('images');
 
-        $this->actingAs($user)->post(route('admin.galleries.store'), [
-            'title' => 'X',
-            'image' => UploadedFile::fake()->create('dokumen.pdf', 10, 'application/pdf'),
-        ])->assertSessionHasErrors('image');
-
-        $this->assertSame(0, Gallery::count());
+        config(['images.gallery_max_per_activity' => 3]);
+        $this->post(route('admin.galleries.store', $activity), ['images' => $files(2)])->assertSessionHas('success');
+        $this->post(route('admin.galleries.store', $activity), ['images' => $files(2)])->assertSessionHas('error');
+        $this->assertSame(2, $activity->galleries()->count());
     }
 
-    public function test_update_without_new_image_keeps_old_file(): void
+    public function test_upload_rejects_non_images(): void
     {
-        $user = User::factory()->create();
-        $gallery = $this->makeGallery();
-
-        $this->actingAs($user)->put(route('admin.galleries.update', $gallery), ['title' => 'Judul Baru'])
-            ->assertRedirect(route('admin.galleries.index'));
-
-        $this->assertSame('Judul Baru', $gallery->fresh()->title);
-        Storage::disk('public')->assertExists('galleries/lama.jpg');
-        $this->assertDatabaseHas('activity_logs', ['action' => 'updated', 'subject_id' => $gallery->id]);
+        $this->post(route('admin.galleries.store', $this->activity), ['images' => [UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')]])
+            ->assertSessionHasErrors('images.0');
     }
 
-    public function test_update_with_new_image_replaces_old_file(): void
+    public function test_caption_and_image_of_a_photo_can_be_changed(): void
     {
-        $user = User::factory()->create();
-        $gallery = $this->makeGallery();
+        $activity = $this->emptyActivity();
+        $this->post(route('admin.galleries.store', $activity), ['images' => [UploadedFile::fake()->image('lama.jpg')]]);
+        $photo = $activity->galleries()->first();
+        $old = $photo->image;
 
-        $this->actingAs($user)->put(route('admin.galleries.update', $gallery), [
-            'title' => 'Dokumentasi',
-            'image' => UploadedFile::fake()->image('baru.png'),
-        ])->assertRedirect(route('admin.galleries.index'));
+        $this->put(route('admin.galleries.update', $photo), ['title' => 'Keterangan baru', 'image' => UploadedFile::fake()->image('baru.jpg')])
+            ->assertSessionHas('success');
 
-        $fresh = $gallery->fresh();
-        $this->assertNotSame('galleries/lama.jpg', $fresh->image);
-        Storage::disk('public')->assertExists($fresh->image);
-        Storage::disk('public')->assertMissing('galleries/lama.jpg');
+        $photo->refresh();
+        $this->assertSame('Keterangan baru', $photo->title);
+        $this->assertNotSame($old, $photo->image);
+        Storage::disk('public')->assertMissing($old);
+        Storage::disk('public')->assertExists($photo->image);
     }
 
-    public function test_admin_can_delete_gallery_and_its_file(): void
+    public function test_photo_can_be_deleted_with_its_file(): void
     {
-        $user = User::factory()->create();
-        $gallery = $this->makeGallery();
+        $activity = $this->emptyActivity();
+        $this->post(route('admin.galleries.store', $activity), ['images' => [UploadedFile::fake()->image('x.jpg')]]);
+        $photo = $activity->galleries()->first();
 
-        $this->actingAs($user)->delete(route('admin.galleries.destroy', $gallery))
-            ->assertRedirect(route('admin.galleries.index'));
+        $this->delete(route('admin.galleries.destroy', $photo))->assertSessionHas('success');
 
-        $this->assertModelMissing($gallery);
-        Storage::disk('public')->assertMissing('galleries/lama.jpg');
-        $this->assertSame(1, ActivityLog::where('action', 'deleted')->count());
+        $this->assertModelMissing($photo);
+        Storage::disk('public')->assertMissing($photo->image);
     }
 
-    public function test_activity_log_itself_is_not_logged(): void
+    public function test_reorder_saves_new_order_for_one_activity(): void
     {
-        $this->makeGallery();
+        $ids = $this->activity->galleries()->pluck('id')->all();
+        $new = array_reverse($ids);
 
-        // Satu log "created" milik Gallery; ActivityLog tidak mencatat dirinya (tanpa rekursi).
-        $this->assertSame(1, ActivityLog::count());
+        $this->put(route('admin.galleries.reorder', $this->activity), ['order' => $new])
+            ->assertRedirect(route('admin.galleries.show', $this->activity))->assertSessionHas('success');
+
+        $this->assertSame($new, $this->activity->galleries()->pluck('id')->all());
+    }
+
+    public function test_reorder_with_photos_of_another_activity_is_rejected(): void
+    {
+        $other = Gallery::where('business_activity_id', '!=', $this->activity->id)->first();
+        $ids = $this->activity->galleries()->pluck('id')->all();
+        $ids[0] = $other->id;
+
+        $this->put(route('admin.galleries.reorder', $this->activity), ['order' => $ids])->assertSessionHas('error');
     }
 }
