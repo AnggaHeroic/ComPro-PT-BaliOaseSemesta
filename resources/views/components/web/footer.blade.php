@@ -1,5 +1,5 @@
-{{-- Props: company (array dari CompanyService), menu (item navigasi dari NavigationService) --}}
-@props(['company', 'menu'])
+{{-- Props: company (array dari CompanyService), menu (item navigasi dari NavigationService), general (PageContentSet halaman Umum) --}}
+@props(['company', 'menu', 'general'])
 <footer id="kontak" class="border-t-2 border-brand bg-black text-white/80">
     <div class="container-site grid gap-10 py-14 md:grid-cols-3">
         <div>
@@ -9,8 +9,7 @@
                 </span>
                 <span class="font-display text-base font-extrabold uppercase leading-tight tracking-wide text-white">{{ $company['name'] }}</span>
             </div>
-            {{-- Hanya fakta terkonfirmasi: domisili dan jumlah bidang usaha. --}}
-            <p class="mt-5 max-w-sm text-sm leading-relaxed">{{ $company['name'] }} berkedudukan di {{ $company['city'] }} dan menjalankan kegiatan usaha pada {{ count($company['activities']) }} bidang. Silakan lihat halaman Layanan &amp; Jasa untuk mengetahui layanan yang tersedia.</p>
+            <p class="mt-5 max-w-sm text-sm leading-relaxed">{{ $general('footer_description') }}</p>
         </div>
 
         <nav aria-label="Navigasi footer">

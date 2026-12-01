@@ -34,6 +34,6 @@
     </main>
 
     {{-- Global Footer --}}
-    <x-web.footer :company="$company" :menu="$menu" />
+    <x-web.footer :company="$company" :menu="$menu" :general="$general" />
 </body>
 </html>

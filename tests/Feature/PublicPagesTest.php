@@ -2,10 +2,24 @@
 
 namespace Tests\Feature;
 
+use App\Models\BusinessActivity;
+use App\Services\PageContentService;
+use Database\Seeders\ActivityContentSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class PublicPagesTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Konten situs dikelola di database; seeder memindahkan data awal dari config/company.php.
+        $this->seed(ActivityContentSeeder::class);
+    }
+
     public function test_public_pages_render_with_company_data(): void
     {
         foreach (['/', '/tentang-kami', '/layanan-jasa', '/kontak'] as $url) {
@@ -34,28 +48,67 @@ class PublicPagesTest extends TestCase
         $this->assertSame(range(1, count(config('company.activities'))), $numbers);
     }
 
-    public function test_category_page_shows_only_its_own_activities(): void
+    public function test_category_page_hides_other_categories_but_keeps_every_card_for_client_side_filtering(): void
     {
         $category = config('company.activity_categories')[0];
 
-        $response = $this->get(route('activities.category', $category['slug']))->assertOk()->assertSee($category['name']);
+        $html = $this->get(route('activities.category', $category['slug']))->assertOk()->assertSee($category['name'])->getContent();
 
-        // Yang dibatasi kategori adalah daftar kartu; bilah indeks di hero selalu memuat semua bidang usaha.
         foreach (config('company.activities') as $i => $activity) {
+            // Semua kartu ada di HTML (untuk filter tanpa reload); yang bukan kategori terpilih disembunyikan sejak awal.
+            $this->assertStringContainsString('Lihat detail: '.e($activity), $html);
+
+            $hidden = '/<li[^>]*display: none[^>]*>(?:(?!<\/li>).)*Lihat detail: '.preg_quote(e($activity), '/').'/s';
             in_array($i + 1, $category['items'], true)
-                ? $response->assertSee('Lihat detail: '.$activity)
-                : $response->assertDontSee('Lihat detail: '.$activity);
+                ? $this->assertDoesNotMatchRegularExpression($hidden, $html)
+                : $this->assertMatchesRegularExpression($hidden, $html);
         }
     }
 
-    public function test_hero_index_bar_lists_every_activity_on_category_pages(): void
+    public function test_activities_page_exposes_client_side_filter_with_real_urls_as_fallback(): void
     {
-        $category = config('company.activity_categories')[0];
-        $response = $this->get(route('activities.category', $category['slug']))->assertOk()->assertSee('Indeks bidang usaha');
+        $response = $this->get('/layanan-jasa')->assertOk()->assertSee('activityFilter(', false);
 
-        foreach (config('company.activity_slugs') as $slug) {
-            $response->assertSee(route('activities.show', $slug), false);
+        foreach (config('company.activity_categories') as $category) {
+            $response->assertSee(route('activities.category', $category['slug']), false);
         }
+
+        config(['company.activity_categories_enabled' => false]);
+        $this->get('/layanan-jasa')->assertOk()->assertDontSee('activityFilter(', false);
+    }
+
+    public function test_contact_page_shows_only_confirmed_contact_data_with_links(): void
+    {
+        $company = config('company');
+
+        $this->get('/kontak')->assertOk()
+            ->assertSee($company['email'])
+            ->assertSee($company['phone'])
+            ->assertSee($company['address'])
+            ->assertSee('mailto:'.$company['email'], false)
+            ->assertSee('tel:'.$company['phone_href'], false)
+            ->assertSee($company['maps_url'], false);
+    }
+
+    public function test_contact_page_has_client_side_form_and_embedded_map(): void
+    {
+        $html = $this->get('/kontak')->assertOk()
+            ->assertSee('contactForm(', false)
+            ->assertSee('<iframe', false)
+            ->assertSee('output=embed', false)
+            ->getContent();
+
+        // Formulir tanpa backend: tidak ada token CSRF karena tidak ada pengiriman ke server.
+        $this->assertStringNotContainsString('name="_token"', $html);
+    }
+
+    public function test_contact_page_prefills_and_limits_the_subject_from_the_query(): void
+    {
+        $this->get('/kontak?perihal='.urlencode('Penerbitan Buku'))->assertOk()->assertSee('Penerbitan Buku');
+
+        $html = $this->get('/kontak?perihal='.str_repeat('a', 150))->assertOk()->getContent();
+        $this->assertStringContainsString(str_repeat('a', 100), $html);
+        $this->assertStringNotContainsString(str_repeat('a', 101), $html);
     }
 
     public function test_unknown_category_returns_404(): void
@@ -127,6 +180,20 @@ class PublicPagesTest extends TestCase
         $this->get(route('activities.show', $slug))->assertOk()->assertDontSee($categoryUrl, false);
     }
 
+    public function test_activity_detail_lists_every_activity_and_offers_a_contact_call_to_action(): void
+    {
+        $slugs = config('company.activity_slugs');
+        $response = $this->get(route('activities.show', $slugs[0]))->assertOk();
+
+        foreach ($slugs as $slug) {
+            $response->assertSee(route('activities.show', $slug), false);
+        }
+
+        $response->assertSee('Seluruh Aktivitas Usaha')
+            ->assertSee('Tertarik dengan aktivitas ini?')
+            ->assertSee(route('contact'), false);
+    }
+
     public function test_every_activity_has_a_gallery_within_the_limit(): void
     {
         $max = config('images.gallery_max_per_activity');
@@ -170,7 +237,7 @@ class PublicPagesTest extends TestCase
     public function test_detail_page_hides_the_gallery_when_there_are_no_photos(): void
     {
         $slug = config('company.activity_slugs')[0];
-        config(["company.activity_gallery.{$slug}" => []]);
+        BusinessActivity::where('slug', $slug)->first()->galleries()->delete();
 
         $this->get(route('activities.show', $slug))->assertOk()->assertDontSee('judul-dokumentasi', false);
     }
@@ -180,11 +247,14 @@ class PublicPagesTest extends TestCase
         $this->get('/layanan-jasa/aktivitas/tidak-ada')->assertNotFound();
     }
 
-    public function test_every_activity_has_an_icon(): void
+    public function test_carousel_cards_link_to_detail_and_show_category_without_icons(): void
     {
-        $this->assertCount(count(config('company.activities')), config('company.activity_icons'));
+        $activity = BusinessActivity::with('category')->first();
 
-        $this->get('/')->assertOk()->assertSee('data-carousel-item', false);
+        $this->get('/')->assertOk()
+            ->assertSee('data-carousel-item', false)
+            ->assertSee(route('activities.show', $activity->slug), false)
+            ->assertSee($activity->category->name);
     }
 
     public function test_about_page_has_no_activity_list_and_no_history(): void
@@ -196,27 +266,30 @@ class PublicPagesTest extends TestCase
         $response->assertDontSee('Sejarah');
     }
 
-    public function test_about_page_shows_placeholder_profile_and_short_cta(): void
+    public function test_about_page_shows_placeholder_profile_vision_mission_and_values(): void
     {
-        $profile = config('company.about.profile');
+        $defaults = config('page_contents.about.sections');
 
         $this->get('/tentang-kami')->assertOk()
-            ->assertSee($profile['paragraphs'][0])
-            ->assertSee($profile['facts'][0]['text'])
-            ->assertSee('Mari')
-            ->assertDontSee('Butuh informasi lebih lanjut');
+            ->assertSee($defaults['profile']['fields']['profile_paragraph_1']['default'])
+            ->assertSee($defaults['profile']['fields']['profile_facts']['default'][0]['text'])
+            ->assertSee($defaults['direction']['fields']['vision_text']['default'])
+            ->assertSee($defaults['direction']['fields']['missions']['default'][0]['title'])
+            ->assertSee($defaults['values']['fields']['values_items']['default'][0]['text'])
+            ->assertSee('Butuh informasi lebih lanjut');
     }
 
-    public function test_about_page_shows_vision_mission_and_values_and_hides_them_when_empty(): void
+    public function test_optional_profile_paragraph_is_hidden_when_emptied_by_admin(): void
     {
-        $this->get('/tentang-kami')->assertOk()
-            ->assertSee(config('company.about.vision'))
-            ->assertSee(config('company.about.missions')[0]['title'])
-            ->assertSee(config('company.about.values')[0]['text']);
+        $default = config('page_contents.about.sections.profile.fields.profile_paragraph_2.default');
+        $this->get('/tentang-kami')->assertSee($default);
 
-        config(['company.about' => []]);
+        app(PageContentService::class)->update(
+            app(PageContentService::class)->find('about'),
+            ['profile_paragraph_2' => ''],
+        );
 
-        $this->get('/tentang-kami')->assertOk()->assertDontSee('Nilai Perusahaan')->assertDontSee('judul-visi-misi', false);
+        $this->get('/tentang-kami')->assertOk()->assertDontSee($default);
     }
 
     public function test_navigation_links_to_every_page(): void
