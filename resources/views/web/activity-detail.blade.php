@@ -2,42 +2,33 @@
 
 @section('title', $title.' — Layanan & Jasa')
 @section('description', $description)
+@section('nav', 'transparent')
 
 @section('content')
-    <x-web.hero variant="detail" :eyebrow="$category['name'] ?? 'Layanan & Jasa'" :title="$title">
+    <x-web.hero variant="detail" :title="$title" :image="$image">
         {{ $description }}
-        {{-- Ikon aktivitas di dalam cincin konsentris, di kanan hero (desktop). --}}
-        <x-slot:aside>
-            <div class="relative flex size-56 items-center justify-center xl:size-64">
-                <span class="absolute inset-0 rounded-full border border-white/10"></span>
-                <span class="absolute inset-4 rounded-full border border-brand-bright/30"></span>
-                <span class="absolute inset-8 rounded-full bg-white/5 ring-1 ring-white/15"></span>
-                <x-ui.icon :name="$icon" accent="stroke-brand-bright" class="relative size-24 text-white xl:size-28" />
-            </div>
-        </x-slot:aside>
+        {{-- Jejak halaman di atas judul. --}}
+        <x-slot:breadcrumb>
+            <nav aria-label="Jejak halaman">
+                <ol class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold uppercase tracking-wider text-white/70">
+                    <li><a href="{{ route('home') }}" class="transition-colors hover:text-white">Beranda</a></li>
+                    <li aria-hidden="true">/</li>
+                    <li><a href="{{ route('activities') }}" class="transition-colors hover:text-white">{{ $company['nav']['activities'] }}</a></li>
+                    @if ($category)
+                        <li aria-hidden="true">/</li>
+                        <li><a href="{{ route('activities.category', $category['slug']) }}" class="transition-colors hover:text-white">{{ $category['name'] }}</a></li>
+                    @endif
+                </ol>
+            </nav>
+        </x-slot:breadcrumb>
     </x-web.hero>
-
-    {{-- Jejak halaman --}}
-    <nav class="border-b border-navy/10 bg-white" aria-label="Jejak halaman">
-        <ol class="container-site flex flex-wrap items-center gap-x-2 gap-y-1 py-4 text-xs font-semibold text-muted sm:text-sm">
-            <li><a href="{{ route('home') }}" class="transition-colors hover:text-brand">Beranda</a></li>
-            <li aria-hidden="true">/</li>
-            <li><a href="{{ route('activities') }}" class="transition-colors hover:text-brand">{{ $company['nav']['activities'] }}</a></li>
-            @if ($category)
-                <li aria-hidden="true">/</li>
-                <li><a href="{{ route('activities.category', $category['slug']) }}" class="transition-colors hover:text-brand">{{ $category['name'] }}</a></li>
-            @endif
-            <li aria-hidden="true">/</li>
-            <li class="min-w-0 truncate text-navy" aria-current="page">{{ $title }}</li>
-        </ol>
-    </nav>
 
     <section class="bg-surface py-12 sm:py-16">
         <div class="container-site grid gap-10 lg:grid-cols-12 lg:gap-12">
             <article class="lg:col-span-8">
                 {{-- Foto PLACEHOLDER sementara (Picsum/Unsplash, bebas pakai). Ganti dengan foto resmi perusahaan bila tersedia. --}}
                 <div class="relative aspect-[16/9] overflow-hidden bg-navy" aria-hidden="true">
-                    <img src="https://picsum.photos/id/{{ $image }}/1200/675" alt="" width="1200" height="675" loading="lazy" referrerpolicy="no-referrer" class="size-full object-cover">
+                    <img src="{{ $image }}" alt="" width="1200" height="675" loading="lazy" referrerpolicy="no-referrer" class="size-full object-cover">
                     <div class="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-navy-dark/60 to-transparent"></div>
                     <div class="absolute left-0 top-0 h-1 w-24 bg-brand"></div>
                     <div class="absolute right-6 top-6 size-8 border-r-2 border-t-2 border-white/80"></div>
@@ -46,65 +37,84 @@
                 <div class="border border-t-0 border-navy/10 bg-white px-6 pb-8 sm:px-10 sm:pb-10">
                     {{-- Ikon bulat menumpang di sambungan foto dan panel, seperti kartu pada daftar aktivitas. --}}
                     <span class="relative z-10 -mt-8 flex size-16 items-center justify-center rounded-full bg-navy text-white ring-4 ring-white" aria-hidden="true">
-                        <x-ui.icon :name="$icon" accent="stroke-brand-bright" class="size-9" />
+                        <x-web.service-icon :name="$icon" :image="$icon_image" accent="stroke-brand-bright" class="size-9 text-white" />
                     </span>
 
-                    <h2 class="mt-6 text-xs font-bold uppercase tracking-[0.18em] text-brand">Deskripsi Kegiatan Usaha</h2>
-                    <p class="mt-4 text-lg leading-8 text-ink">{{ $description }}</p>
-
-                    <h2 class="mt-10 text-xs font-bold uppercase tracking-[0.18em] text-brand">Ringkasan</h2>
-                    <dl class="mt-4 divide-y divide-navy/10 border-y border-navy/10 text-sm">
-                        <div class="grid gap-1 py-4 sm:grid-cols-3 sm:gap-6">
-                            <dt class="font-semibold uppercase tracking-[0.12em] text-muted">Kegiatan Usaha</dt>
-                            <dd class="font-semibold text-navy sm:col-span-2">{{ $title }}</dd>
+                    {{-- Ringkasan: dua kotak ringkas, bukan tabel. Tanpa kategori, kotak aktivitas memenuhi lebar. --}}
+                    <dl class="mt-6 grid gap-3 sm:grid-cols-2">
+                        <div @class(['border border-navy/10 bg-surface px-4 py-3', 'sm:col-span-2' => ! $category])>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand">Aktivitas Usaha</dt>
+                            <dd class="mt-1 font-semibold leading-snug text-navy">{{ $title }}</dd>
                         </div>
                         @if ($category)
-                            <div class="grid gap-1 py-4 sm:grid-cols-3 sm:gap-6">
-                                <dt class="font-semibold uppercase tracking-[0.12em] text-muted">Kategori Usaha</dt>
-                                <dd class="sm:col-span-2"><a href="{{ route('activities.category', $category['slug']) }}#daftar-aktivitas" class="font-semibold text-navy underline decoration-brand decoration-2 underline-offset-4 transition-colors hover:text-brand">{{ $category['name'] }}</a></dd>
+                            <div class="border border-navy/10 bg-surface px-4 py-3">
+                                <dt class="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand">Kategori Usaha</dt>
+                                <dd class="mt-1 font-semibold leading-snug text-navy"><a href="{{ route('activities.category', $category['slug']) }}#daftar-aktivitas" class="transition-colors hover:text-brand">{{ $category['name'] }}</a></dd>
                             </div>
                         @endif
-                        <div class="grid gap-1 py-4 sm:grid-cols-3 sm:gap-6">
-                            <dt class="font-semibold uppercase tracking-[0.12em] text-muted">Perusahaan</dt>
-                            <dd class="font-semibold text-navy sm:col-span-2">{{ $company['name'] }}</dd>
-                        </div>
-                        <div class="grid gap-1 py-4 sm:grid-cols-3 sm:gap-6">
-                            <dt class="font-semibold uppercase tracking-[0.12em] text-muted">Kedudukan</dt>
-                            <dd class="font-semibold text-navy sm:col-span-2">{{ $company['city'] }}</dd>
-                        </div>
                     </dl>
 
-                    <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-                        <x-ui.button :href="$back_url" variant="outline">
-                            <x-ui.icon name="arrow-right" class="size-4 rotate-180" />
-                            Kembali ke Daftar
-                        </x-ui.button>
-                        <x-ui.button :href="route('contact')">
-                            Hubungi Kami
-                            <x-ui.icon name="arrow-right" class="size-4" />
-                        </x-ui.button>
-                    </div>
+                    <h2 class="mt-10 text-xs font-bold uppercase tracking-[0.18em] text-brand">Deskripsi Kegiatan Usaha</h2>
+                    @if ($description !== '')
+                        <p class="mt-4 text-base leading-8 text-muted sm:text-lg">{{ $description }}</p>
+                    @endif
+                    @foreach ($paragraphs as $paragraph)
+                        <p class="mt-4 text-base leading-8 text-muted sm:text-lg">{{ $paragraph }}</p>
+                    @endforeach
+                </div>
+
+                {{-- Seluruh aktivitas usaha sebagai baris bernomor; yang sedang dibuka ditandai. --}}
+                <div class="mt-12 lg:mt-16">
+                    <h2 id="judul-aktivitas-lain" class="font-display text-xl font-black text-navy sm:text-2xl">Seluruh Aktivitas Usaha</h2>
+                    <ol class="mt-6 divide-y divide-navy/10 border-y border-navy/10 bg-white" aria-labelledby="judul-aktivitas-lain">
+                        @foreach ($all as $item)
+                            <li>
+                                <a href="{{ route('activities.show', $item['slug']) }}" @if ($item['current']) aria-current="page" @endif
+                                   @class([
+                                       'group flex items-center gap-4 px-4 py-4 transition-colors sm:gap-5 sm:px-6',
+                                       'bg-surface shadow-[inset_3px_0_0_var(--color-brand)]' => $item['current'],
+                                       'hover:bg-surface' => ! $item['current'],
+                                   ])>
+                                    <span class="font-display text-sm font-black text-brand">{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
+                                    <span @class(['min-w-0 flex-1 text-sm leading-6 transition-colors sm:text-base', 'font-bold text-brand' => $item['current'], 'font-semibold text-navy group-hover:text-brand' => ! $item['current']])>{{ $item['title'] }}</span>
+                                    <x-ui.icon name="arrow-right" class="size-4 shrink-0 text-navy/40 transition group-hover:translate-x-1 group-hover:text-brand" />
+                                </a>
+                            </li>
+                        @endforeach
+                    </ol>
                 </div>
             </article>
 
-            {{-- Daftar seluruh aktivitas; yang sedang dibuka ditandai merah. Menempel saat scroll di desktop. --}}
-            <aside class="lg:col-span-4" aria-label="Seluruh aktivitas usaha">
-                <div class="border border-navy/15 bg-white shadow-xl shadow-navy/10 lg:sticky lg:top-28">
-                    <div class="h-7 bg-navy-dark" aria-hidden="true"></div>
-                    <h2 class="px-6 pt-5 text-xs font-bold uppercase tracking-[0.18em] text-navy">Aktivitas Usaha Lainnya</h2>
-                    <ul class="mt-3 pb-2">
-                        @foreach ($all as $item)
-                            <li class="border-t border-navy/10">
-                                <a href="{{ route('activities.show', $item['slug']) }}" @if ($item['current']) aria-current="page" @endif
-                                   @class([
-                                       'block py-4 pl-6 pr-6 text-sm leading-6 transition-colors',
-                                       'bg-[#fdf2f2] font-bold text-brand shadow-[inset_4px_0_0_var(--color-brand)]' => $item['current'],
-                                       'font-semibold text-navy hover:bg-surface hover:text-brand' => ! $item['current'],
-                                   ])>{{ $item['title'] }}</a>
-                            </li>
-                        @endforeach
-                    </ul>
+            {{-- Sidebar: kartu ajakan dan kartu kategori. Menempel saat scroll di desktop. --}}
+            <aside class="space-y-6 lg:col-span-4 lg:sticky lg:top-28 lg:self-start" aria-label="Tindak lanjut">
+                <div class="border border-t-4 border-navy/10 border-t-brand bg-white p-6 shadow-sm shadow-navy/5">
+                    <h2 class="font-display text-xl font-black leading-snug text-navy">Tertarik dengan aktivitas ini?</h2>
+                    <p class="mt-3 text-sm leading-7 text-muted">Hubungi kami untuk informasi lebih lanjut tentang kegiatan usaha ini.</p>
+                    <div class="mt-6 flex flex-col gap-3">
+                        <x-ui.button :href="route('contact', ['perihal' => $title])" class="w-full">
+                            Tanyakan Aktivitas Ini
+                            <x-ui.icon name="arrow-right" class="size-4" />
+                        </x-ui.button>
+                        <x-ui.button :href="$back_url" variant="outline" class="w-full">
+                            <x-ui.icon name="arrow-right" class="size-4 rotate-180" />
+                            Kembali ke Daftar
+                        </x-ui.button>
+                    </div>
                 </div>
+
+                @if ($category)
+                    <a href="{{ route('activities.category', $category['slug']) }}#daftar-aktivitas" class="group block border border-navy/10 bg-surface p-6 transition-colors hover:border-brand/40">
+                        <span class="flex items-center gap-3">
+                            <x-web.service-icon :name="$icon" :image="$icon_image" accent="stroke-brand" class="size-10 text-navy" />
+                            <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Kategori</span>
+                        </span>
+                        <span class="mt-4 block font-display text-base font-bold leading-snug text-navy">{{ $category['name'] }}</span>
+                        <span class="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-brand">
+                            Lihat semua kategori
+                            <x-ui.icon name="arrow-right" class="size-4 transition-transform group-hover:translate-x-1" />
+                        </span>
+                    </a>
+                @endif
             </aside>
         </div>
 
@@ -191,5 +201,5 @@
         </section>
     @endif
 
-    <x-web.contact-cta :company="$company" />
+    <x-web.cta :company="$company" :general="$general" />
 @endsection

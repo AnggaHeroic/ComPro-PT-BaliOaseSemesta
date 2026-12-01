@@ -6,64 +6,45 @@
 @section('nav', 'transparent')
 
 @section('content')
-    <x-web.hero variant="services" eyebrow="Layanan & Jasa">
-        <x-slot:title><span class="block">{{ $total_label }} Bidang,</span><span class="block text-brand-bright">Satu Perusahaan</span></x-slot:title>
-        {{ $company['name'] }} berkedudukan di {{ $company['city'] }} dan menjalankan kegiatan usaha di bidang perdagangan, penerbitan, media rekaman, platform digital, sewa guna usaha, serta penasihat investasi.
-        <x-slot:actions>
-            <x-ui.button href="#daftar-aktivitas">
-                Jelajahi Layanan
-                <x-ui.icon name="chevron-down" class="size-4" />
-            </x-ui.button>
-        </x-slot:actions>
-        {{-- Bilah indeks di dasar hero: ketujuh bidang usaha, masing-masing menuju halaman detailnya (desktop). --}}
-        <x-slot:footer>
-            <nav class="container-site hidden lg:block" aria-label="Indeks bidang usaha">
-                <ol class="grid grid-cols-7 divide-x divide-white/15 border-x border-white/15">
-                    @foreach ($all_items as $item)
-                        <li>
-                            <a href="{{ route('activities.show', $item['slug']) }}" class="group flex h-full flex-col gap-3 px-4 py-5 transition-colors hover:bg-white/5">
-                                <span class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-brand-bright">{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
-                                    <x-ui.icon :name="$item['icon']" accent="stroke-brand-bright" class="size-8 text-white" />
-                                </span>
-                                <span class="line-clamp-2 text-xs leading-snug text-white/70 transition-colors group-hover:text-white">{{ $item['title'] }}</span>
-                            </a>
-                        </li>
-                    @endforeach
-                </ol>
-            </nav>
-        </x-slot:footer>
-    </x-web.hero>
+    <div{{ $content->mark('hero') }}>
+        <x-web.hero variant="services" :eyebrow="$content('hero_eyebrow')" :image="$content->image('hero_image')">
+            <x-slot:title>{{ $content->rich('hero_title', 'text-brand-bright') }}</x-slot:title>
+            {{ $content('hero_description') }}
+            <x-slot:actions>
+                <x-ui.button href="#daftar-aktivitas">
+                    {{ $content('hero_button') }}
+                    <x-ui.icon name="chevron-down" class="size-4" />
+                </x-ui.button>
+            </x-slot:actions>
+        </x-web.hero>
+    </div>
 
-    <section class="bg-surface py-16 sm:py-20">
+    <section{{ $content->mark('list') }} class="bg-surface py-16 sm:py-20" @if ($sidebar) x-data="activityFilter(@js($filter))" @popstate.window="restore()" @endif>
         <div class="container-site">
-            {{-- Pembuka daftar aktivitas (berubah mengikuti kategori yang dipilih) --}}
-            <div class="mx-auto mb-10 max-w-2xl text-center sm:mb-12">
-                @if ($active)
-                    <span class="text-xs font-bold uppercase tracking-[0.18em] text-brand">Kategori Usaha</span>
-                    <h2 class="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-navy sm:text-4xl">{{ $active['name'] }}</h2>
-                    <p class="mt-4 text-base leading-relaxed text-muted">
-                        {{ count($items) }} aktivitas usaha {{ $company['name'] }} dalam kategori ini.
-                    </p>
-                @else
-                    <span class="text-xs font-bold uppercase tracking-[0.18em] text-brand">Aktivitas Usaha</span>
-                    <h2 class="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-navy sm:text-4xl">
-                        Daftar <span class="text-brand">Aktivitas Usaha</span> Perusahaan
-                    </h2>
-                    <p class="mt-4 text-base leading-relaxed text-muted">
-                        Seluruh kegiatan usaha perusahaan{{ $sidebar ? ', dikelompokkan dalam kategori usaha pada panel di samping' : '' }}.
-                    </p>
+            {{-- Pembuka daftar aktivitas: berganti mengikuti kategori terpilih (diumumkan ke pembaca layar lewat aria-live). --}}
+            <div class="mx-auto mb-10 max-w-2xl text-center sm:mb-12" aria-live="polite">
+                <div @if ($sidebar) x-show="category === null" @endif @if ($active) style="display: none" @endif>
+                    <span class="text-xs font-bold uppercase tracking-[0.18em] text-brand">{{ $content('list_eyebrow') }}</span>
+                    <h2 class="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-navy sm:text-4xl">{{ $content->rich('list_title') }}</h2>
+                    <p class="mt-4 text-base leading-relaxed text-muted">{{ $content('list_description') }}</p>
+                </div>
+                @if ($sidebar)
+                    <div x-show="category !== null" @unless ($active) style="display: none" @endunless>
+                        <span class="text-xs font-bold uppercase tracking-[0.18em] text-brand">Kategori Usaha</span>
+                        <h2 class="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-navy sm:text-4xl" x-text="category ? category.name : ''">{{ $active['name'] ?? '' }}</h2>
+                        <p class="mt-4 text-base leading-relaxed text-muted" x-text="category ? `${category.count} aktivitas usaha ${company} dalam kategori ini.` : ''">{{ $active ? count($active['items']).' aktivitas usaha '.$company['name'].' dalam kategori ini.' : '' }}</p>
+                        <p class="mt-3 text-base leading-relaxed text-muted" x-show="category && category.description" x-text="category ? category.description : ''" @unless (! empty($active['description'])) style="display: none" @endunless>{{ $active['description'] ?? '' }}</p>
+                    </div>
                 @endif
             </div>
-
         </div>
 
         {{-- Sidebar kategori (bila diaktifkan) menempel ke tepi kiri layar dan sticky selama daftar masih terlihat;
-             kartu di kanan. Tanpa sidebar: kartu memenuhi kontainer, tiga kolom dengan kartu terakhir di tengah. --}}
+             kartu di kanan. Seluruh kartu dirender dan disaring di sisi klien tanpa muat ulang (activityFilter).
+             Tanpa sidebar: kartu memenuhi kontainer, tiga kolom dengan kartu terakhir di tengah. --}}
         <div id="daftar-aktivitas" @class(['scroll-mt-28', 'lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]' => $sidebar])>
             @if ($sidebar)
-                {{-- Sticky hanya bila kartu lebih dari satu baris (tiga kartu per baris di desktop lebar). --}}
-                <x-web.category-sidebar :categories="$categories" :active="$active" :total="$total" :sticky="count($items) > 3" />
+                <x-web.category-sidebar :categories="$categories" :active="$active" :total="$total" />
             @endif
 
             <div @class(['px-5 lg:px-10' => $sidebar, 'container-site' => ! $sidebar])>
@@ -76,7 +57,10 @@
                             :title="$item['title']"
                             :href="route('activities.show', $item['slug'])"
                             :image="$item['image']"
-                            :icon="$item['icon']"
+                            :category="$item['category_name']"
+                            :summary="$item['summary']"
+                            x-show="matches('{{ $item['category'] }}')"
+                            :style="$item['hidden'] ? 'display: none' : null"
                             :class="$sidebar ? '' : ($loop->last ? 'md:col-span-2 lg:col-span-2 lg:col-start-3' : 'lg:col-span-2')" />
                     @endforeach
                 </ol>
@@ -84,5 +68,5 @@
         </div>
     </section>
 
-    <x-web.contact-cta :company="$company" />
+    <x-web.cta :company="$company" :general="$general" />
 @endsection

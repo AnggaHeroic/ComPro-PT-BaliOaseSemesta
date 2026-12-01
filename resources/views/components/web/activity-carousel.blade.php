@@ -1,40 +1,31 @@
-{{-- Props: activities (array berisi title, icon, image dari ActivityService::cards()), speed (detik per putaran) --}}
+{{-- Props: activities (array berisi title, slug, summary, category_name, image dari ActivityService::cards()), speed (detik per putaran) --}}
 @props(['activities', 'speed' => 35])
 <div data-carousel data-carousel-speed="{{ $speed }}" role="region" aria-roledescription="carousel" aria-label="Aktivitas usaha perusahaan" tabindex="-1">
     {{-- Jalur: bergeser pelan ke kiri secara berulang; berhenti saat kursor di atasnya, dan bisa digeser dengan scroll mouse. --}}
     <ol data-carousel-track class="no-scrollbar flex gap-4 overflow-x-auto" tabindex="0" aria-label="Daftar aktivitas, geser untuk melihat lainnya">
         @foreach ($activities as $activity)
-            <li data-carousel-item
-                class="group flex shrink-0 basis-[280px] overflow-hidden border border-navy/15 bg-white transition-colors duration-300 hover:border-brand/40 sm:basis-[340px] lg:basis-[380px]">
-                {{-- Sementara menuju halaman daftar; ganti ke halaman detail aktivitas bila sudah tersedia. --}}
-                <a href="{{ route('activities') }}" draggable="false" class="flex w-full flex-col">
+            <li data-carousel-item class="shrink-0 basis-[280px] sm:basis-[340px] lg:basis-[380px]">
+                {{-- Kartu foto penuh: foto menjadi latar, teks bertumpu pada gradasi navy dari bawah. Tanpa ikon; pembeda antarkartu adalah foto, kategori, dan judul. --}}
+                <a href="{{ route('activities.show', $activity['slug']) }}" draggable="false" title="{{ $activity['title'] }}"
+                   class="group relative isolate flex aspect-[4/5] w-full flex-col justify-end overflow-hidden bg-navy-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                     {{-- Foto PLACEHOLDER sementara (Picsum/Unsplash, bebas pakai). Ganti dengan foto resmi perusahaan bila tersedia. --}}
-                    <img src="https://picsum.photos/id/{{ $activity['image'] }}/640/400" alt="" width="640" height="400" loading="lazy" draggable="false" referrerpolicy="no-referrer" class="aspect-[16/10] w-full select-none object-cover">
+                    <img src="{{ $activity['image'] }}" alt="" width="640" height="800" loading="lazy" draggable="false" referrerpolicy="no-referrer"
+                         class="absolute inset-0 -z-20 size-full select-none object-cover transition-transform duration-700 group-hover:scale-105">
+                    <div class="absolute inset-x-0 bottom-0 -z-10 h-4/5 bg-gradient-to-t from-navy-dark via-navy-dark/85 to-navy-dark/0" aria-hidden="true"></div>
 
-                    <div class="flex flex-1 flex-col items-center px-6 pb-6 text-center">
-                        <span class="-mt-8 flex size-16 shrink-0 items-center justify-center rounded-full bg-navy text-white ring-4 ring-white">
-                            <x-ui.icon :name="$activity['icon']" accent="stroke-brand-bright" class="size-10" />
-                        </span>
+                    {{-- Kategori terkunci di pojok kiri atas agar sejajar di semua kartu, berapa pun panjang judulnya. --}}
+                    @if ($activity['category_name'])
+                        <span class="absolute left-0 top-6 max-w-[calc(100%-1.5rem)] border-l-4 border-brand bg-navy-dark/90 py-1.5 pl-3 pr-4 text-[11px] font-bold uppercase leading-snug tracking-[0.14em] text-white">{{ $activity['category_name'] }}</span>
+                    @endif
 
-                        {{-- Area judul memuat hingga tiga baris, judul di tengahnya; skeleton menempel di bawahnya. --}}
-                        <div class="flex min-h-[5.5rem] items-center">
-                            <h3 class="max-w-xs font-display text-lg font-bold leading-snug tracking-tight text-navy sm:text-xl">{{ $activity['title'] }}</h3>
-                        </div>
-
-                        {{-- Aksen visual: baris skeleton dekoratif, bukan konten. --}}
-                        <div class="mt-4 w-full max-w-[15rem] space-y-2.5" aria-hidden="true">
-                            <div class="h-2.5 w-full rounded-full bg-navy/10"></div>
-                            <div class="mx-auto h-2.5 w-5/6 rounded-full bg-navy/10"></div>
-                            <div class="mx-auto h-2.5 w-2/3 rounded-full bg-navy/10"></div>
-                        </div>
-
-                        {{-- Penutup kartu: ajakan "Lihat", selalu di dasar kartu. --}}
-                        <div class="mt-auto w-full pt-6">
-                            <span class="flex w-full items-center justify-center border-t border-navy/10 pt-4 text-sm font-semibold text-brand transition-colors duration-200 group-hover:text-brand-dark">
-                                Lihat Aktivitas Usaha
-                            </span>
-                        </div>
+                    {{-- Judul maksimal 3 baris, ringkasan 2 baris (tinggi minimum dijaga) agar ringkasan selalu sejajar di dasar kartu. --}}
+                    <div class="px-6 pb-7">
+                        <h3 class="line-clamp-3 font-display text-lg font-bold leading-snug tracking-tight text-white sm:text-xl">{{ $activity['title'] }}</h3>
+                        <p class="mt-3 line-clamp-2 min-h-[2lh] text-sm leading-6 text-white/75">{{ $activity['summary'] }}</p>
                     </div>
+
+                    {{-- Garis merah di dasar kartu yang melebar saat hover. --}}
+                    <div class="absolute inset-x-0 bottom-0 h-1 origin-left scale-x-0 bg-brand transition-transform duration-500 group-hover:scale-x-100" aria-hidden="true"></div>
                 </a>
             </li>
         @endforeach
