@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Zona waktu tampilan di panel admin (waktu disimpan UTC).
+    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Asia/Makassar'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
