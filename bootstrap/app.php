@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AdminIdleTimeout;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,7 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Pengguna yang sudah login dan membuka halaman tamu (login) diarahkan ke panel admin.
-        $middleware->redirectUsersTo(fn () => route('admin.galleries.index'));
+        $middleware->redirectUsersTo(fn () => route('admin.dashboard'));
+        // Logout otomatis admin yang tidak aktif (routes/admin.php).
+        $middleware->alias(['admin.idle' => AdminIdleTimeout::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

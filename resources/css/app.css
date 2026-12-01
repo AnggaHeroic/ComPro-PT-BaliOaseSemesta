@@ -40,9 +40,6 @@
     [x-cloak] {
         display: none !important;
     }
-    html {
-        scroll-behavior: smooth;
-    }
     body {
         @apply bg-white font-sans text-ink antialiased;
     }
@@ -56,9 +53,6 @@
         @apply outline-2 outline-offset-2 outline-brand;
     }
     @media (prefers-reduced-motion: reduce) {
-        html {
-            scroll-behavior: auto;
-        }
         *, *::before, *::after {
             animation-duration: 0.01ms !important;
             transition-duration: 0.01ms !important;
@@ -102,10 +96,82 @@
     background-size: 64px 64px;
 }
 
+/* Scrollbar tipis yang menyatu dengan latar navy gelap (sidebar admin); batang berubah merah saat disorot. */
+.scrollbar-dark {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.22) transparent;
+}
+
+.scrollbar-dark::-webkit-scrollbar {
+    width: 6px;
+}
+
+.scrollbar-dark::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.scrollbar-dark::-webkit-scrollbar-thumb {
+    background: rgb(255 255 255 / 0.22);
+}
+
+.scrollbar-dark::-webkit-scrollbar-thumb:hover {
+    background: var(--color-brand);
+}
+
 @utility no-scrollbar {
     scrollbar-width: none;
 
     &::-webkit-scrollbar {
         display: none;
     }
+}
+
+/* Garis waktu notifikasi popup admin (x-ui.flash-message): menyusut selama notifikasi tampil. */
+@keyframes toast-progress {
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
+}
+
+.toast-progress {
+    animation-name: toast-progress;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+}
+
+/* Popup notifikasi admin (x-ui.flash-message): panel naik sambil memudar, ikon membesar sebentar. */
+@keyframes flash-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes flash-pop {
+    0% {
+        opacity: 0;
+        transform: scale(0.4);
+    }
+    60% {
+        opacity: 1;
+        transform: scale(1.15);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+.flash-panel {
+    animation: flash-in 0.22s ease-out both;
+}
+
+.flash-icon {
+    animation: flash-pop 0.4s 0.1s ease-out both;
 }

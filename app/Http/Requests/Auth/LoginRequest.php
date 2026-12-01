@@ -7,22 +7,19 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
+    // Jendela hitung percobaan gagal (detik): kegagalan lama tidak ikut dihitung.
+    private const ATTEMPT_WINDOW = 300;
+
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
@@ -33,54 +30,74 @@ class LoginRequest extends FormRequest
         ];
     }
 
+    public function messages(): array
+    {
+        return [
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'password.required' => 'Kata sandi wajib diisi.',
+        ];
+    }
+
     /**
-     * Attempt to authenticate the request's credentials.
+     * Cocokkan kredensial. Tanpa "ingat saya": sesi berakhir saat browser ditutup atau sesi habis.
      *
      * @throws ValidationException
      */
     public function authenticate(): void
     {
-        $this->ensureIsNotRateLimited();
+        $this->ensureIsNotLocked();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+        if (! Auth::attempt($this->only('email', 'password'))) {
+            $this->registerFailure();
 
-            throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
-            ]);
+            // Pesan sama untuk email salah maupun kata sandi salah, dan sisa percobaan tidak ditampilkan.
+            throw ValidationException::withMessages(['email' => 'Email atau kata sandi tidak sesuai.']);
         }
 
-        RateLimiter::clear($this->throttleKey());
+        RateLimiter::clear($this->attemptsKey());
     }
 
-    /**
-     * Ensure the login request is not rate limited.
-     *
-     * @throws ValidationException
-     */
-    public function ensureIsNotRateLimited(): void
+    /** @throws ValidationException */
+    private function ensureIsNotLocked(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        if (RateLimiter::tooManyAttempts($this->lockKey(), 1)) {
+            $this->lockout();
+        }
+    }
+
+    /** @throws ValidationException */
+    private function registerFailure(): void
+    {
+        RateLimiter::hit($this->attemptsKey(), self::ATTEMPT_WINDOW);
+
+        if (RateLimiter::attempts($this->attemptsKey()) < config('admin.login.max_attempts')) {
             return;
         }
 
+        RateLimiter::clear($this->attemptsKey());
+        RateLimiter::hit($this->lockKey(), config('admin.login.lockout_seconds'));
+
+        $this->lockout();
+    }
+
+    /** @throws ValidationException */
+    private function lockout(): never
+    {
         event(new Lockout($this));
 
-        $seconds = RateLimiter::availableIn($this->throttleKey());
-
         throw ValidationException::withMessages([
-            'email' => trans('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
+            'lockout' => 'Terlalu banyak percobaan masuk. Coba lagi dalam beberapa menit.',
         ]);
     }
 
-    /**
-     * Get the rate limiting throttle key for the request.
-     */
-    public function throttleKey(): string
+    private function attemptsKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        return 'login-attempts|'.$this->ip();
+    }
+
+    private function lockKey(): string
+    {
+        return 'login-lock|'.$this->ip();
     }
 }

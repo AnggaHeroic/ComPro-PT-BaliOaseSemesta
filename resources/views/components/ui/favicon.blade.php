@@ -1,2 +1,2 @@
-{{-- Props: tidak ada. Favicon dari public/images/logo.png. --}}
-<link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
+{{-- Props: tidak ada. Favicon memakai logo perusahaan dari Isi Halaman > Umum ($logoUrl dari View composer). --}}
+<link rel="icon" href="{{ $logoUrl }}">

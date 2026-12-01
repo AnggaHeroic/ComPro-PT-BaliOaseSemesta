@@ -1,8 +1,16 @@
-{{-- Props: title (wajib). Slot: tombol aksi di sisi kanan. --}}
-@props(['title'])
-<div class="flex flex-col gap-4 border-b border-navy/10 pb-5 sm:flex-row sm:items-center sm:justify-between">
-    <h1 class="font-display text-2xl font-extrabold text-navy">{{ $title }}</h1>
+{{-- Props: title (wajib), description (opsional), eyebrow (teks kecil merah di atas judul). Slot = tombol aksi di kanan. --}}
+@props(['title', 'description' => null, 'eyebrow' => null])
+<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        @if ($eyebrow)
+            <p class="text-xs font-bold uppercase tracking-[0.25em] text-brand">{{ $eyebrow }}</p>
+        @endif
+        <h1 class="{{ $eyebrow ? 'mt-3' : '' }} text-2xl font-black leading-tight tracking-tight text-navy sm:text-3xl">{{ $title }}</h1>
+        @if ($description)
+            <p class="mt-2 text-sm leading-relaxed text-muted">{{ $description }}</p>
+        @endif
+    </div>
     @if (! $slot->isEmpty())
-        <div class="flex gap-3">{{ $slot }}</div>
+        <div class="flex shrink-0 flex-wrap gap-3">{{ $slot }}</div>
     @endif
 </div>
