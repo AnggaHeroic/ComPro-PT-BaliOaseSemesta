@@ -98,6 +98,7 @@ class SeoTest extends TestCase
     {
         $this->get('/robots.txt')->assertOk()
             ->assertSee('Disallow: /admin', false)
+            ->assertSee('Disallow: /login', false)
             ->assertSee('Sitemap: '.route('sitemap'), false);
     }
 }
