@@ -2,6 +2,7 @@
 
 @section('title', $title.' — Layanan & Jasa')
 @section('description', $description)
+@section('share_image', $image)
 @section('nav', 'transparent')
 
 @section('content')

@@ -2,6 +2,7 @@
 
 @section('title', 'Tentang Kami')
 @section('description', $content('seo_description'))
+@section('share_image', $content->image('hero_image'))
 @section('nav', 'transparent')
 
 {{-- Teks dan gambar dari Isi Halaman > Tentang Kami. Hanya fakta yang dikonfirmasi; profil, visi, misi, dan nilai masih placeholder. --}}

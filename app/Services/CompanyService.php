@@ -36,6 +36,33 @@ class CompanyService
     }
 
     /**
+     * Identitas perusahaan sebagai data terstruktur schema.org untuk mesin pencari. Data yang kosong tidak disertakan.
+     *
+     * @return array<string, mixed>
+     */
+    public function organizationSchema(): array
+    {
+        $profile = $this->profile();
+
+        return array_filter([
+            '@context' => 'https://schema.org',
+            '@type' => 'Organization',
+            'name' => $profile['name'],
+            'url' => url('/'),
+            'logo' => url($this->pages->resolve('general')->image('logo')),
+            'description' => $profile['default_description'],
+            'email' => $profile['email'],
+            'telephone' => $profile['phone_href'],
+            'address' => $profile['address'] === '' ? null : array_filter([
+                '@type' => 'PostalAddress',
+                'streetAddress' => $profile['address'],
+                'addressLocality' => $profile['city'],
+                'addressCountry' => 'ID',
+            ]),
+        ]);
+    }
+
+    /**
      * Data tambahan (di luar isi teks yang diatur admin) yang dibutuhkan view tiap halaman; dipakai pratinjau di admin.
      *
      * @return array<string, mixed>

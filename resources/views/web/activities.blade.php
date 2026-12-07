@@ -2,7 +2,8 @@
 
 
 @section('title', $active ? $active['name'].' — Layanan & Jasa' : 'Layanan & Jasa')
-@section('description', 'Bidang kegiatan usaha '.$company['name'].'.')
+@section('description', ($active['description'] ?? null) ?: $content('seo_description'))
+@section('share_image', $content->image('hero_image'))
 @section('nav', 'transparent')
 
 @section('content')

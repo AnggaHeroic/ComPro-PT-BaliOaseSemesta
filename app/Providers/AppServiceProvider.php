@@ -42,6 +42,11 @@ class AppServiceProvider extends ServiceProvider
             $view->with('logoUrl', app(PageContentService::class)->resolve('general')->image('logo'));
         });
 
+        // Data terstruktur perusahaan (JSON-LD) untuk mesin pencari.
+        View::composer('components.web.organization-schema', function ($view): void {
+            $view->with('schema', app(CompanyService::class)->organizationSchema());
+        });
+
         // Data bersama untuk layout dan halaman publik, dibaca lewat Service (bukan config langsung di view).
         View::composer(['layouts.public', 'web.*'], function ($view): void {
             $route = request()->route();

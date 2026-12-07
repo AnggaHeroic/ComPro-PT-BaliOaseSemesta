@@ -1,6 +1,10 @@
 @extends('layouts.public')
 
-
+@section('description', $content('seo_description'))
+@section('share_image', $content->image('hero_image'))
+@section('schema')
+    <x-web.organization-schema />
+@endsection
 @section('nav', 'transparent')
 
 @section('content')

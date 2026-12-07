@@ -12,7 +12,15 @@
     <meta property="og:description" content="@yield('description', $company['default_description'])">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="id_ID">
+    <meta property="og:site_name" content="{{ $company['name'] }}">
+    <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:image" content="{{ url($__env->yieldContent('share_image') ?: $general->image('logo')) }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="{{ url()->current() }}">
     <meta name="theme-color" content="#0a1650">
+
+    {{-- Data terstruktur (opsional, mis. identitas perusahaan di Beranda) --}}
+    @yield('schema')
 
     {{-- Favicon --}}
     <x-ui.favicon />

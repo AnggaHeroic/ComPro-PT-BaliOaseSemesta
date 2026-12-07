@@ -3,6 +3,7 @@
 
 @section('title', 'Kontak')
 @section('description', $content('seo_description'))
+@section('share_image', $content->image('hero_image'))
 @section('nav', 'transparent')
 
 {{-- Susunan mengikuti halaman kontak proyek Baliyoni Saguna: hero, informasi kontak + formulir, lalu peta. Hanya data yang dikonfirmasi (config/company.php). --}}

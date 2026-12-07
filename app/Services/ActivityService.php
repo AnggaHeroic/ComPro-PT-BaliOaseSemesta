@@ -52,6 +52,12 @@ class ActivityService
         return $this->activities()->pluck('name')->all();
     }
 
+    /** Slug seluruh aktivitas terbit (untuk sitemap). */
+    public function slugs(): array
+    {
+        return $this->activities()->pluck('slug')->all();
+    }
+
     /** Aktivitas untuk karusel beranda dan daftar Layanan & Jasa: judul, slug, ringkasan, nama kategori, dan foto (tanpa ikon). */
     public function cards(): array
     {
